@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сервіс продажу квитків — Команда №3</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="page-header">
+    <div class="container">
+      <h1>Сервіс продажу квитків на концертно-фестивальні події</h1>
+      <p class="subtitle">Курсова робота з баз даних · Команда №3</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <div class="tablist" role="tablist" aria-label="Основні розділи сервісу">
+        <button type="button" role="tab" id="tab-poster" aria-selected="true" tabindex="0">
+          1. Афіша заходів
+        </button>
+        <button type="button" role="tab" id="tab-map" aria-selected="false" tabindex="-1">
+          2. Схема майданчика і сектори
+        </button>
+        <button type="button" role="tab" id="tab-order" aria-selected="false" tabindex="-1">
+          3. Замовлення та викуп
+        </button>
+        <button type="button" role="tab" id="tab-control" aria-selected="false" tabindex="-1">
+          4. Модуль контролера
+        </button>
+      </div>
+
+      <!-- Вкладка 1: Афіша -->
+      <div role="tabpanel" id="panel-poster" aria-labelledby="tab-poster" tabindex="0">
+        <div class="panel-box">
+          <h2>Афіша заходів</h2>
+
+          <search>
+            <form id="poster-filter-form" class="filter-bar">
+              <div class="field">
+                <label for="filter-date-from">Дата від</label>
+                <input type="date" id="filter-date-from" name="date_from">
+              </div>
+              <div class="field">
+                <label for="filter-date-to">Дата до</label>
+                <input type="date" id="filter-date-to" name="date_to">
+              </div>
+              <div class="field">
+                <label for="filter-city">Місто</label>
+                <select id="filter-city" name="city">
+                  <option value="">Усі міста</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="filter-genre">Жанр</label>
+                <select id="filter-genre" name="genre">
+                  <option value="">Усі жанри</option>
+                </select>
+              </div>
+              <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">Застосувати</button>
+                <button type="button" id="filter-reset-btn" class="btn">Скинути</button>
+              </div>
+            </form>
+          </search>
+
+          <div id="poster-status" class="status-line" role="status" aria-live="polite"></div>
+
+          <div tabindex="0" role="region" aria-labelledby="poster-caption" class="table-wrapper">
+            <table>
+              <caption id="poster-caption" class="visually-hidden">Перелік концертних подій і фестивалів</caption>
+              <thead>
+                <tr>
+                  <th>Подія</th>
+                  <th>Тип / Жанр</th>
+                  <th>Дата і тривалість</th>
+                  <th>Локація та адреса</th>
+                  <th>Хвиля / Базова ціна</th>
+                  <th>Вільно / Продано</th>
+                  <th>Заповненість / Виторг</th>
+                  <th>Статус</th>
+                  <th>Дія</th>
+                </tr>
+              </thead>
+              <tbody id="poster-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Вкладка 2: Схема майданчика -->
+      <div role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden>
+        <div class="panel-box">
+          <h2>Схема майданчика та сектори</h2>
+
+          <div class="toolbar">
+            <div class="field field-wide">
+              <label for="map-event-select">Оберіть подію</label>
+              <select id="map-event-select" name="event_id"></select>
+            </div>
+          </div>
+
+          <div id="map-event-summary" class="summary-strip" role="status" aria-live="polite"></div>
+
+          <h3>Сектори залу (розрахунок ціни «на льоту» і статус Sold Out із SQL)</h3>
+          <div tabindex="0" role="region" aria-labelledby="sectors-caption" class="table-wrapper">
+            <table>
+              <caption id="sectors-caption" class="visually-hidden">Список секторів вибраного майданчика</caption>
+              <thead>
+                <tr>
+                  <th>Сектор</th>
+                  <th>Фіксовані місця</th>
+                  <th>Коефіцієнт</th>
+                  <th>Ціна квитка</th>
+                  <th>Вільно</th>
+                  <th>Заброньовано</th>
+                  <th>Продано / Погашено</th>
+                  <th>Наявність</th>
+                </tr>
+              </thead>
+              <tbody id="sectors-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="legend" aria-label="Умовні позначення статусів квитків">
+            <span class="legend-item"><span class="dot dot-free"></span> Вільно</span>
+            <span class="legend-item"><span class="dot dot-reserved"></span> Заброньовано</span>
+            <span class="legend-item"><span class="dot dot-sold"></span> Продано</span>
+            <span class="legend-item"><span class="dot dot-redeemed"></span> Погашено</span>
+          </div>
+
+          <div id="seat-map-container" class="seat-map"></div>
+        </div>
+      </div>
+
+      <!-- Вкладка 3: Оформлення замовлення та викупу -->
+      <div role="tabpanel" id="panel-order" aria-labelledby="tab-order" hidden>
+        <div class="panel-box">
+          <h2>Оформлення замовлення та викуп квитків</h2>
+
+          <div class="two-col">
+            <section class="card-section" aria-labelledby="new-order-heading">
+              <h3 id="new-order-heading">Нове замовлення</h3>
+              <form id="order-form">
+                <div class="order-form-grid">
+                  <div>
+                    <fieldset class="fieldset">
+                      <legend>Покупець</legend>
+                      <div class="radio-row">
+                        <input type="radio" id="cust-mode-existing" name="customer_mode" value="existing" checked>
+                        <label for="cust-mode-existing">Обрати зі списку</label>
+                        <input type="radio" id="cust-mode-new" name="customer_mode" value="new">
+                        <label for="cust-mode-new">Новий покупець</label>
+                      </div>
+
+                      <div id="existing-customer-box" class="field">
+                        <label for="order-customer-select">Клієнт</label>
+                        <select id="order-customer-select" name="customer_id"></select>
+                      </div>
+
+                      <div id="new-customer-box" class="sub-fields" hidden>
+                        <div class="field">
+                          <label for="new-cust-name">ПІБ</label>
+                          <input type="text" id="new-cust-name" name="full_name" autocomplete="name" maxlength="255">
+                        </div>
+                        <div class="field">
+                          <label for="new-cust-email">Електронна пошта</label>
+                          <input type="email" id="new-cust-email" name="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="255">
+                        </div>
+                        <div class="field">
+                          <label for="new-cust-phone">Контактний телефон</label>
+                          <input type="tel" id="new-cust-phone" name="phone" autocomplete="tel" maxlength="20" placeholder="+380671234567">
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                      <legend>Тип оформлення</legend>
+                      <div class="radio-row">
+                        <input type="radio" id="pay-now" name="payment_status" value="оплачено" checked>
+                        <label for="pay-now">Оплатити одразу (квитки стануть «проданий»)</label>
+                      </div>
+                      <div class="radio-row">
+                        <input type="radio" id="pay-later" name="payment_status" value="очікує">
+                        <label for="pay-later">Забронювати (статус «очікує», квитки стануть «заброньований»)</label>
+                      </div>
+                    </fieldset>
+                  </div>
+
+                  <div>
+                    <div class="field" style="margin-bottom: 12px;">
+                      <label for="order-event-select">Подія</label>
+                      <select id="order-event-select" name="event_id"></select>
+                    </div>
+
+                    <fieldset class="fieldset">
+                      <legend>Доступні квитки на подію</legend>
+                      <div id="order-tickets-list" class="ticket-checklist"></div>
+                      <p id="order-total-line" class="total-line">Обрано квитків: 0 · Сума: 0.00 грн</p>
+                    </fieldset>
+                  </div>
+                </div>
+
+                <button type="submit" id="order-submit-btn" class="btn btn-primary">Оформити замовлення</button>
+                <div id="order-message" class="message-box" role="status" aria-live="polite"></div>
+              </form>
+            </section>
+
+            <section class="card-section" aria-labelledby="orders-list-heading">
+              <h3 id="orders-list-heading">Список замовлень і викуп броні</h3>
+              <div id="orders-action-message" class="message-box" role="status" aria-live="polite"></div>
+              <div tabindex="0" role="region" aria-labelledby="orders-table-caption" class="table-wrapper">
+                <table>
+                  <caption id="orders-table-caption" class="visually-hidden">Таблиця замовлень</caption>
+                  <thead>
+                    <tr>
+                      <th>Номер</th>
+                      <th>Клієнт</th>
+                      <th>Подія / Квитки</th>
+                      <th>Сума</th>
+                      <th>Статус оплати</th>
+                      <th>Дії</th>
+                    </tr>
+                  </thead>
+                  <tbody id="orders-tbody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- Вкладка 4: Модуль контролера -->
+      <div role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
+        <div class="panel-box">
+          <h2>Модуль контролера на вході</h2>
+          <p class="help-text">
+            Введіть штрихкод квитка (наприклад, <code>TKT-0050</code>) або його числовий ID (<code>50</code>).
+            Дійсний квиток зі статусом «проданий» буде погашено з фіксацією часу проходу.
+          </p>
+
+          <form id="checkin-form" class="checkin-form">
+            <div class="field field-wide">
+              <label for="barcode-input">Штрихкод або номер квитка</label>
+              <input
+                type="text"
+                id="barcode-input"
+                name="barcode"
+                required
+                autocorrect="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                enterkeyhint="done"
+                placeholder="Наприклад: TKT-0050"
+              >
+            </div>
+            <div class="checkin-buttons">
+              <button type="submit" id="checkin-redeem-btn" class="btn btn-primary">Перевірити і погасити</button>
+              <button type="button" id="checkin-only-btn" class="btn">Лише перевірити статус</button>
+            </div>
+          </form>
+
+          <div id="checkin-result" class="checkin-result" role="status" aria-live="polite"></div>
+
+          <h3>Приклади штрихкодів у базі (для швидкого тестування)</h3>
+          <div tabindex="0" role="region" aria-labelledby="sample-barcodes-caption" class="table-wrapper">
+            <table>
+              <caption id="sample-barcodes-caption" class="visually-hidden">Штрихкоди квитків для перевірки</caption>
+              <thead>
+                <tr>
+                  <th>Штрихкод</th>
+                  <th>Подія</th>
+                  <th>Сектор</th>
+                  <th>Поточний статус</th>
+                  <th>Час проходу</th>
+                  <th>Вставити</th>
+                </tr>
+              </thead>
+              <tbody id="sample-barcodes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
