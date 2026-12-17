@@ -268,11 +268,11 @@ async function loadVenueMap(eventId) {
     for (const t of sectorTickets) {
       const kind = ticketStatusKind(t.status);
       const seatLabel =
-        t.row_no && t.seat_no ? `Ряд ${t.row_no}, Місце ${t.seat_no}` : `Вхідний (${t.barcode})`;
+        t.row_no && t.seat_no ? `Ряд ${t.row_no}, Місце ${t.seat_no}` : `Вхідний (№${t.tickets_id})`;
       const btn = el("button", `seat-btn seat-${kind}`);
       btn.type = "button";
       btn.appendChild(el("div", "", seatLabel));
-      btn.appendChild(el("small", "", `${t.barcode} · ${t.status}`));
+      btn.appendChild(el("small", "", `№${t.tickets_id} · ${t.status}`));
 
       if (t.status === "доступний") {
         btn.title = "Натисніть, щоб перейти до оформлення цього квитка";
@@ -344,7 +344,7 @@ async function loadOrderTickets(eventId) {
     const label = el(
       "label",
       "",
-      `${t.barcode} — ${t.sector_name} (${place}) — ${formatMoney(t.price)}`
+      `№${t.tickets_id} — ${t.sector_name} (${place}) — ${formatMoney(t.price)}`
     );
     label.htmlFor = checkbox.id;
 
@@ -363,7 +363,7 @@ async function loadOrders() {
   for (const ord of orders) {
     const tr = el("tr");
     const tdNum = el("td");
-    tdNum.appendChild(el("strong", "", ord.order_number));
+    tdNum.appendChild(el("strong", "", `Замовлення №${ord.order_id}`));
     tdNum.appendChild(el("div", "", formatDateTime(ord.created_at)));
     tr.appendChild(tdNum);
 
@@ -373,7 +373,7 @@ async function loadOrders() {
         "td",
         "",
         ord.ticket_count > 0
-          ? `${(ord.event_name || "").replaceAll(",", ", ")} (${ord.ticket_count} шт.: ${ord.barcodes || ""})`
+          ? `${(ord.event_name || "").replaceAll(",", ", ")} (${ord.ticket_count} шт.: ${ord.ticket_numbers || ""})`
           : "Квитки повернено в продаж"
       )
     );
@@ -415,7 +415,7 @@ async function handleOrderAction(orderId, newStatus) {
       payment_status: newStatus,
     });
     msgBox.className = "message-box message-ok";
-    msgBox.textContent = `Замовлення ${res.order_number} переведено у статус «${res.payment_status}».`;
+    msgBox.textContent = `Замовлення №${res.order_id} переведено у статус «${res.payment_status}».`;
     await refreshAllViews();
   } catch (err) {
     msgBox.className = "message-box message-err";
@@ -431,7 +431,7 @@ async function loadSampleBarcodes() {
 
   for (const item of items) {
     const tr = el("tr");
-    tr.appendChild(el("td", "", item.barcode));
+    tr.appendChild(el("td", "", `№${item.tickets_id}`));
     tr.appendChild(el("td", "", item.event_name));
     tr.appendChild(el("td", "", item.sector_name));
 
@@ -446,7 +446,7 @@ async function loadSampleBarcodes() {
     btn.type = "button";
     btn.addEventListener("click", () => {
       const input = document.getElementById("barcode-input");
-      input.value = item.barcode;
+      input.value = String(item.tickets_id);
       input.focus();
     });
     tdBtn.appendChild(btn);
@@ -489,11 +489,11 @@ async function runCheckin(redeem) {
       const t = res.ticket;
       const dl = el("dl");
       const rows = [
-        ["Штрихкод", t.barcode],
+        ["Номер квитка", `№${t.tickets_id}`],
         ["Подія", `${t.event_name} (${formatDateTime(t.start_datetime)})`],
         ["Локація / Сектор", `${t.venue_name} / ${t.sector_name}`],
         ["Місце", t.row_no && t.seat_no ? `Ряд ${t.row_no}, Місце ${t.seat_no}` : "Без фіксованого місця"],
-        ["Покупець / Замовлення", t.customer_name ? `${t.customer_name} (${t.order_number})` : "Не прив'язано"],
+        ["Покупець / Замовлення", t.customer_name ? `${t.customer_name} (Замовлення №${t.order_id})` : "Не прив'язано"],
         ["Поточний статус", t.status],
         ["Час проходу", t.checked_in_at || "—"],
       ];
@@ -592,7 +592,7 @@ function wireEvents() {
     try {
       const res = await apiPost("/api/orders", payload);
       msgBox.className = "message-box message-ok";
-      msgBox.textContent = `Створено замовлення ${res.order_number} (${res.payment_status}). Статус квитків: «${res.ticket_status}».`;
+      msgBox.textContent = `Створено замовлення №${res.order_id} (${res.payment_status}). Статус квитків: «${res.ticket_status}».`;
       document.getElementById("new-cust-name").value = "";
       document.getElementById("new-cust-email").value = "";
       document.getElementById("new-cust-phone").value = "";

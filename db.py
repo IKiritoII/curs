@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -27,8 +28,7 @@ def init_db() -> None:
     if DB_PATH.exists():
         return
 
-    conn = get_connection()
-    with conn:
+    with open_db() as conn:
         conn.executescript(
             """
             CREATE TABLE venue (
@@ -58,8 +58,8 @@ def init_db() -> None:
             CREATE TABLE seat (
                 seat_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 sector_id INTEGER NOT NULL,
-                row_no INTEGER NOT NULL,
-                seat_no INTEGER NOT NULL,
+                row_no INTEGER,
+                seat_no INTEGER,
                 UNIQUE (sector_id, row_no, seat_no),
                 FOREIGN KEY (sector_id) REFERENCES sector (sector_id)
             );
@@ -89,7 +89,6 @@ def init_db() -> None:
 
             CREATE TABLE orders (
                 order_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                order_number TEXT NOT NULL UNIQUE,
                 customer_id INTEGER NOT NULL,
                 created_at TEXT NOT NULL,
                 payment_status TEXT NOT NULL DEFAULT 'очікує'
@@ -103,19 +102,24 @@ def init_db() -> None:
                 sector_id INTEGER NOT NULL,
                 seat_id INTEGER,
                 order_id INTEGER,
-                barcode TEXT NOT NULL UNIQUE,
                 status TEXT NOT NULL DEFAULT 'доступний'
                     CHECK (status IN ('доступний', 'заброньований', 'проданий', 'погашений')),
-                checked_in_at TEXT,
                 FOREIGN KEY (event_id) REFERENCES event (event_id),
                 FOREIGN KEY (sector_id) REFERENCES sector (sector_id),
                 FOREIGN KEY (seat_id) REFERENCES seat (seat_id),
                 FOREIGN KEY (order_id) REFERENCES orders (order_id)
             );
+
+            -- Допоміжна таблиця для фіксації часу проходу на контролі (без зміни структури 8 основних таблиць)
+            CREATE TABLE checkin_log (
+                tickets_id INTEGER PRIMARY KEY,
+                checked_in_at TEXT NOT NULL,
+                FOREIGN KEY (tickets_id) REFERENCES tickets (tickets_id)
+            );
             """
         )
 
-        # Дані з файлів команди
+        # Точні дані з kursova3.sql
         conn.executemany(
             "INSERT INTO venue (venue_id, venue_name, address, total_capacity) VALUES (?, ?, ?, ?)",
             [
@@ -147,51 +151,35 @@ def init_db() -> None:
                 (1, 1, 1.4, "партер", 530, "так"),
                 (2, 3, 1.4, "партер", 200, "так"),
                 (3, 2, 1.0, "фан-зона", None, "ні"),
-                (4, 3, 1.0, "фан-зона", None, "ні"),
+                (4, 5, 1.0, "фан-зона", None, "ні"),
                 (5, 1, 1.2, "балкон", 315, "так"),
-                (6, 2, 1.8, "VIP-ложа", None, "ні"),
-                (7, 3, 1.8, "VIP-ложа", 15, "так"),
-                # Сектори для решти майданчиків (4, 5, 6), щоб усі події працювали в інтерфейсі
-                (8, 4, 1.2, "партер", 400, "так"),
-                (9, 4, 1.6, "VIP-ложа", 40, "так"),
-                (10, 5, 1.0, "фан-зона", 2500, "ні"),
-                (11, 5, 1.2, "партер", 1500, "так"),
-                (12, 6, 1.0, "фан-зона", 900, "ні"),
-                (13, 6, 1.6, "VIP-ложа", 120, "так"),
+                (6, 4, 1.2, "балкон", 533, "так"),
+                (7, 2, 1.6, "VIP-ложа", None, "ні"),
+                (8, 3, 1.6, "VIP-ложа", 15, "так"),
+                (9, 4, 1.4, "партер", 610, "так"),
+                (10, 6, 1.2, "фан-зона", None, "ні"),
+                (11, 6, 1.2, "балкон", 400, "так"),
+                (12, 5, 1.6, "VIP-ложа", 24, "так"),
+                (13, 5, 1.2, "балкон", 520, "так"),
             ],
         )
 
         conn.executemany(
             "INSERT INTO seat (seat_id, sector_id, row_no, seat_no) VALUES (?, ?, ?, ?)",
             [
-                # Оригінальні місця з 3_seat.sql
-                (1, 7, 1, 1),
-                (10, 5, 1, 10),
-                (16, 1, 1, 16),
-                (200, 2, 1, 200),
-                # Додаткові місця для наочності схеми залу
-                (2, 7, 1, 2),
-                (3, 7, 1, 3),
-                (11, 5, 1, 11),
-                (12, 5, 1, 12),
-                (13, 5, 2, 1),
-                (14, 5, 2, 2),
-                (17, 1, 1, 17),
-                (18, 1, 1, 18),
-                (19, 1, 2, 1),
-                (20, 1, 2, 2),
-                (201, 2, 1, 201),
-                (202, 2, 1, 202),
-                (203, 2, 2, 1),
-                (204, 2, 2, 2),
-                (210, 8, 1, 1),
-                (211, 8, 1, 2),
-                (212, 8, 1, 3),
-                (213, 9, 1, 1),
-                (214, 9, 1, 2),
-                (220, 11, 1, 1),
-                (221, 11, 1, 2),
-                (222, 11, 1, 3),
+                (1, 7, None, None),
+                (2, 5, 2, 10),
+                (3, 1, 16, 1),
+                (4, 2, 1, 13),
+                (5, 3, None, None),
+                (6, 4, None, None),
+                (7, 6, 5, 27),
+                (8, 9, 35, 9),
+                (9, 12, 1, 4),
+                (10, 13, 10, 13),
+                (11, 10, None, None),
+                (12, 8, 1, 1),
+                (13, 11, 3, 10),
             ],
         )
 
@@ -240,76 +228,47 @@ def init_db() -> None:
         )
 
         conn.executemany(
-            "INSERT INTO orders (order_id, order_number, customer_id, created_at, payment_status) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO orders (order_id, customer_id, created_at, payment_status) VALUES (?, ?, ?, ?)",
             [
-                (1, "ORD-2026-0001", 1, "2026-11-10 12:15:00", "оплачено"),
-                (2, "ORD-2026-0002", 2, "2026-11-12 18:40:00", "очікує"),
-                (3, "ORD-2026-0003", 4, "2026-11-15 09:05:00", "анульовано"),
+                (1, 1, "2026-11-10 12:15:00", "оплачено"),
+                (2, 3, "2026-11-12 18:40:00", "очікує"),
+                (3, 4, "2026-11-15 09:05:00", "анульовано"),
+                (4, 1, "2026-11-16 10:00:00", "оплачено"),
+                (5, 2, "2026-11-17 11:00:00", "оплачено"),
+                (6, 2, "2026-11-18 12:00:00", "оплачено"),
+                (7, 3, "2026-11-19 13:00:00", "очікує"),
+                (8, 4, "2026-11-20 14:00:00", "оплачено"),
+                (10, 1, "2026-11-21 15:00:00", "оплачено"),
+                (12, 2, "2026-11-22 16:00:00", "оплачено"),
             ],
         )
 
         conn.executemany(
-            """
-            INSERT INTO tickets
-            (tickets_id, event_id, sector_id, seat_id, order_id, barcode, status, checked_in_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
+            "INSERT INTO tickets (tickets_id, event_id, sector_id, seat_id, order_id, status) VALUES (?, ?, ?, ?, ?, ?)",
             [
-                # Оригінальні 6 квитків із sector_tickets.sql
-                (1, 1, 1, 16, 1, "TKT-0001", "проданий", None),
-                (2, 2, 7, 1, None, "TKT-0002", "доступний", None),
-                (3, 2, 2, 200, 2, "TKT-0003", "заброньований", None),
-                (21, 3, 3, None, 1, "TKT-0021", "погашений", "2026-11-28 19:10:00"),
-                (50, 3, 6, None, 1, "TKT-0050", "проданий", None),
-                (109, 4, 5, 10, None, "TKT-0109", "доступний", None),
-                # Додаткові квитки для демонстрації секторів, бронювань і Sold Out
-                # Подія 1 (Палац Україна): партер + балкон
-                (110, 1, 1, 17, None, "TKT-0110", "доступний", None),
-                (111, 1, 1, 18, None, "TKT-0111", "доступний", None),
-                (112, 1, 1, 19, 2, "TKT-0112", "заброньований", None),
-                (113, 1, 1, 20, None, "TKT-0113", "доступний", None),
-                (114, 1, 5, 10, None, "TKT-0114", "доступний", None),
-                (115, 1, 5, 11, 1, "TKT-0115", "проданий", None),
-                (116, 1, 5, 12, None, "TKT-0116", "доступний", None),
-                # Подія 2 (Одеський театр): партер, фан-зона, VIP-ложа
-                (120, 2, 2, 201, None, "TKT-0120", "доступний", None),
-                (121, 2, 2, 202, None, "TKT-0121", "доступний", None),
-                (122, 2, 2, 203, 1, "TKT-0122", "проданий", None),
-                (123, 2, 4, None, None, "TKT-0123", "доступний", None),
-                (124, 2, 4, None, None, "TKT-0124", "доступний", None),
-                (125, 2, 7, 2, None, "TKT-0125", "доступний", None),
-                (126, 2, 7, 3, 2, "TKT-0126", "заброньований", None),
-                # Подія 3 (Atlas Weekend Winter): фан-зона + VIP-ложа
-                (130, 3, 3, None, None, "TKT-0130", "доступний", None),
-                (131, 3, 3, None, None, "TKT-0131", "доступний", None),
-                (132, 3, 6, None, None, "TKT-0132", "доступний", None),
-                # Подія 4 (Jamala): партер і балкон
-                (140, 4, 1, 16, None, "TKT-0140", "доступний", None),
-                (141, 4, 1, 17, 1, "TKT-0141", "проданий", None),
-                (142, 4, 5, 11, None, "TKT-0142", "доступний", None),
-                # Подія 5 (Львівська опера): партер + VIP-ложа
-                (150, 5, 8, 210, None, "TKT-0150", "доступний", None),
-                (151, 5, 8, 211, None, "TKT-0151", "доступний", None),
-                (152, 5, 8, 212, 2, "TKT-0152", "заброньований", None),
-                (153, 5, 9, 213, None, "TKT-0153", "доступний", None),
-                (154, 5, 9, 214, 1, "TKT-0154", "проданий", None),
-                # Подія 6 (Палац спорту): фан-зона + партер
-                (160, 6, 10, None, None, "TKT-0160", "доступний", None),
-                (161, 6, 10, None, None, "TKT-0161", "доступний", None),
-                (162, 6, 11, 220, None, "TKT-0162", "доступний", None),
-                (163, 6, 11, 221, 1, "TKT-0163", "проданий", None),
-                # Подія 7 (Leopolis Jazz Fest): спеціально повністю розпродана (Sold Out) для демонстрації SQL-аналітики
-                (170, 7, 12, None, 1, "TKT-0170", "проданий", None),
-                (171, 7, 12, None, 1, "TKT-0171", "проданий", None),
-                (172, 7, 13, None, 1, "TKT-0172", "погашений", "2026-11-29 12:00:00"),
-                # Подія 8 (Kyiv Indie Fest): фан-зона + VIP-ложа
-                (180, 8, 3, None, None, "TKT-0180", "доступний", None),
-                (181, 8, 3, None, None, "TKT-0181", "доступний", None),
-                (182, 8, 6, None, None, "TKT-0182", "доступний", None),
+                (1, 1, 1, 3, 1, "проданий"),
+                (2, 2, 8, 1, None, "доступний"),
+                (3, 2, 2, 4, 3, "заброньований"),
+                (4, 3, 3, 5, 4, "погашений"),
+                (5, 4, 5, 2, 5, "проданий"),
+                (6, 4, 1, 3, None, "доступний"),
+                (7, 5, 6, 7, 6, "проданий"),
+                (8, 6, 12, 9, None, "доступний"),
+                (9, 7, 10, 11, 7, "заброньований"),
+                (10, 7, 11, 13, 8, "погашений"),
+                (11, 8, 3, 5, 10, "проданий"),
+                (12, 8, 7, 1, None, "доступний"),
+                (13, 5, 9, 8, 12, "проданий"),
             ],
         )
 
-    conn.close()
+        conn.executemany(
+            "INSERT INTO checkin_log (tickets_id, checked_in_at) VALUES (?, ?)",
+            [
+                (4, "2026-12-15 18:10:00"),
+                (10, "2026-12-16 15:25:00"),
+            ],
+        )
 
 
 # SQL-вираз для визначення поточної (або першої доступної) базової ціни хвилі події
@@ -529,7 +488,6 @@ def get_venue_map(event_id: int) -> dict:
             {CURRENT_WAVE_CTE}
             SELECT
                 t.tickets_id,
-                t.barcode,
                 t.sector_id,
                 s.sector_name,
                 s.fixed_seats,
@@ -570,14 +528,13 @@ def get_orders() -> list[dict]:
             {CURRENT_WAVE_CTE}
             SELECT
                 o.order_id,
-                o.order_number,
                 o.created_at,
                 o.payment_status,
                 c.customer_id,
                 c.full_name,
                 c.phone,
                 COUNT(t.tickets_id) AS ticket_count,
-                GROUP_CONCAT(t.barcode, ', ') AS barcodes,
+                GROUP_CONCAT('№' || t.tickets_id, ', ') AS ticket_numbers,
                 GROUP_CONCAT(DISTINCT e.event_name) AS event_name,
                 ROUND(
                     COALESCE(SUM(COALESCE(ew.base_price, 0) * s.sector_coefficient), 0),
@@ -610,132 +567,129 @@ def create_order(
     target_ticket_status = "проданий" if payment_status == "оплачено" else "заброньований"
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    conn = get_connection()
-    try:
-        with conn:
-            if new_customer:
-                full_name = new_customer.get("full_name", "").strip()
-                email = new_customer.get("email", "").strip()
-                phone = new_customer.get("phone", "").strip()
-                if not full_name or not email or not phone:
-                    raise ValueError("Заповніть ПІБ, email та телефон нового покупця.")
-                existing = conn.execute(
-                    "SELECT customer_id FROM customer WHERE email = ?", (email,)
-                ).fetchone()
-                if existing:
-                    customer_id = existing["customer_id"]
-                else:
-                    cur = conn.execute(
-                        "INSERT INTO customer (full_name, email, phone) VALUES (?, ?, ?)",
-                        (full_name, email, phone),
-                    )
-                    customer_id = cur.lastrowid
+    with open_db() as conn:
+        if new_customer:
+            full_name = new_customer.get("full_name", "").strip()
+            email = new_customer.get("email", "").strip()
+            phone = new_customer.get("phone", "").strip()
+            if not full_name or not email or not phone:
+                raise ValueError("Заповніть ПІБ, email та телефон нового покупця.")
+            existing = conn.execute(
+                "SELECT customer_id FROM customer WHERE email = ?", (email,)
+            ).fetchone()
+            if existing:
+                customer_id = existing["customer_id"]
+            else:
+                cur = conn.execute(
+                    "INSERT INTO customer (full_name, email, phone) VALUES (?, ?, ?)",
+                    (full_name, email, phone),
+                )
+                customer_id = cur.lastrowid
 
-            if not customer_id:
-                raise ValueError("Оберіть покупця.")
+        if not customer_id:
+            raise ValueError("Оберіть покупця.")
 
-            placeholders = ",".join("?" for _ in ticket_ids)
-            selected = conn.execute(
-                f"SELECT tickets_id, status FROM tickets WHERE tickets_id IN ({placeholders})",
-                ticket_ids,
-            ).fetchall()
+        placeholders = ",".join("?" for _ in ticket_ids)
+        selected = conn.execute(
+            f"SELECT tickets_id, status FROM tickets WHERE tickets_id IN ({placeholders})",
+            ticket_ids,
+        ).fetchall()
 
-            if len(selected) != len(ticket_ids):
-                raise ValueError("Один або кілька вибраних квитків не знайдено.")
+        if len(selected) != len(ticket_ids):
+            raise ValueError("Один або кілька вибраних квитків не знайдено.")
 
-            unavailable = [r["tickets_id"] for r in selected if r["status"] != "доступний"]
-            if unavailable:
-                raise ValueError(f"Квитки вже зайняті (ID: {', '.join(map(str, unavailable))}).")
+        unavailable = [r["tickets_id"] for r in selected if r["status"] != "доступний"]
+        if unavailable:
+            raise ValueError(f"Квитки вже зайняті (№: {', '.join(map(str, unavailable))}).")
 
-            next_num_row = conn.execute("SELECT COALESCE(MAX(order_id), 0) + 1 AS next_id FROM orders").fetchone()
-            order_number = f"ORD-2026-{next_num_row['next_id']:04d}"
+        cur = conn.execute(
+            """
+            INSERT INTO orders (customer_id, created_at, payment_status)
+            VALUES (?, ?, ?)
+            """,
+            (customer_id, now_str, payment_status),
+        )
+        order_id = cur.lastrowid
 
-            cur = conn.execute(
-                """
-                INSERT INTO orders (order_number, customer_id, created_at, payment_status)
-                VALUES (?, ?, ?, ?)
-                """,
-                (order_number, customer_id, now_str, payment_status),
-            )
-            order_id = cur.lastrowid
+        conn.execute(
+            f"UPDATE tickets SET order_id = ?, status = ? WHERE tickets_id IN ({placeholders})",
+            [order_id, target_ticket_status, *ticket_ids],
+        )
 
-            conn.execute(
-                f"UPDATE tickets SET order_id = ?, status = ? WHERE tickets_id IN ({placeholders})",
-                [order_id, target_ticket_status, *ticket_ids],
-            )
-
-            return {
-                "order_id": order_id,
-                "order_number": order_number,
-                "payment_status": payment_status,
-                "ticket_status": target_ticket_status,
-            }
-    finally:
-        conn.close()
+        return {
+            "order_id": order_id,
+            "payment_status": payment_status,
+            "ticket_status": target_ticket_status,
+        }
 
 
 def update_order_status(order_id: int, new_payment_status: str) -> dict:
     if new_payment_status not in ("оплачено", "анульовано"):
         raise ValueError("Дозволено лише перехід у статус «оплачено» або «анульовано».")
 
-    conn = get_connection()
-    try:
-        with conn:
-            order = conn.execute(
-                "SELECT order_id, order_number, payment_status FROM orders WHERE order_id = ?",
-                (order_id,),
-            ).fetchone()
-            if not order:
-                raise ValueError("Замовлення не знайдено.")
-            if order["payment_status"] != "очікує":
-                raise ValueError("Змінити статус можна лише для замовлення зі статусом «очікує».")
+    with open_db() as conn:
+        order = conn.execute(
+            "SELECT order_id, payment_status FROM orders WHERE order_id = ?",
+            (order_id,),
+        ).fetchone()
+        if not order:
+            raise ValueError("Замовлення не знайдено.")
+        if order["payment_status"] != "очікує":
+            raise ValueError("Змінити статус можна лише для замовлення зі статусом «очікує».")
 
+        conn.execute(
+            "UPDATE orders SET payment_status = ? WHERE order_id = ?",
+            (new_payment_status, order_id),
+        )
+
+        if new_payment_status == "оплачено":
             conn.execute(
-                "UPDATE orders SET payment_status = ? WHERE order_id = ?",
-                (new_payment_status, order_id),
+                "UPDATE tickets SET status = 'проданий' WHERE order_id = ? AND status = 'заброньований'",
+                (order_id,),
+            )
+        else:
+            conn.execute(
+                "UPDATE tickets SET status = 'доступний', order_id = NULL WHERE order_id = ?",
+                (order_id,),
             )
 
-            if new_payment_status == "оплачено":
-                conn.execute(
-                    "UPDATE tickets SET status = 'проданий' WHERE order_id = ? AND status = 'заброньований'",
-                    (order_id,),
-                )
-            else:
-                conn.execute(
-                    "UPDATE tickets SET status = 'доступний', order_id = NULL WHERE order_id = ?",
-                    (order_id,),
-                )
+        return {"order_id": order_id, "payment_status": new_payment_status}
 
-            return {"order_id": order_id, "order_number": order["order_number"], "payment_status": new_payment_status}
-    finally:
-        conn.close()
+
+def _parse_ticket_id(raw_code: str) -> int | None:
+    cleaned = raw_code.strip().upper()
+    if not cleaned:
+        return None
+    if cleaned.isdigit():
+        return int(cleaned)
+    match = re.fullmatch(r"(?:TKT-|#|№)0*(\d+)", cleaned)
+    if match:
+        return int(match.group(1))
+    return None
 
 
 def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
-    code = raw_code.strip().upper()
-    if not code:
-        raise ValueError("Введіть штрихкод або номер квитка.")
+    if not raw_code.strip():
+        raise ValueError("Введіть номер квитка (наприклад, 1 або №1).")
 
-    numeric_id = int(code) if code.isdigit() else None
+    ticket_id = _parse_ticket_id(raw_code)
 
-    conn = get_connection()
-    try:
-        with conn:
-            row = conn.execute(
+    with open_db() as conn:
+        row = (
+            conn.execute(
                 f"""
                 {CURRENT_WAVE_CTE}
                 SELECT
                     t.tickets_id,
-                    t.barcode,
                     t.status,
-                    t.checked_in_at,
+                    cl.checked_in_at,
                     e.event_name,
                     e.start_datetime,
                     v.venue_name,
                     s.sector_name,
                     st.row_no,
                     st.seat_no,
-                    o.order_number,
+                    t.order_id,
                     c.full_name AS customer_name,
                     ROUND(COALESCE(ew.base_price, 0) * s.sector_coefficient, 2) AS price
                 FROM tickets t
@@ -745,71 +699,87 @@ def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
                 LEFT JOIN seat st ON st.seat_id = t.seat_id
                 LEFT JOIN orders o ON o.order_id = t.order_id
                 LEFT JOIN customer c ON c.customer_id = o.customer_id
+                LEFT JOIN checkin_log cl ON cl.tickets_id = t.tickets_id
                 LEFT JOIN event_wave ew ON ew.event_id = t.event_id AND ew.rn = 1
-                WHERE UPPER(t.barcode) = ? OR (? IS NOT NULL AND t.tickets_id = ?)
+                WHERE t.tickets_id = ?
                 """,
-                (code, numeric_id, numeric_id),
+                (ticket_id,),
             ).fetchone()
+            if ticket_id is not None
+            else None
+        )
 
-            if not row:
-                return {
-                    "valid": False,
-                    "outcome": "not_found",
-                    "message": f"Квиток зі штрихкодом «{raw_code.strip()}» не знайдено в базі даних.",
-                    "ticket": None,
-                }
-
-            ticket = dict(row)
-            status = ticket["status"]
-
-            if status == "проданий":
-                if redeem:
-                    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    conn.execute(
-                        "UPDATE tickets SET status = 'погашений', checked_in_at = ? WHERE tickets_id = ?",
-                        (now_str, ticket["tickets_id"]),
-                    )
-                    ticket["status"] = "погашений"
-                    ticket["checked_in_at"] = now_str
-                    return {
-                        "valid": True,
-                        "outcome": "redeemed",
-                        "message": f"Прохід дозволено! Квиток {ticket['barcode']} погашено о {now_str}.",
-                        "ticket": ticket,
-                    }
-                return {
-                    "valid": True,
-                    "outcome": "valid_not_redeemed",
-                    "message": f"Квиток {ticket['barcode']} дійсний (статус: проданий).",
-                    "ticket": ticket,
-                }
-
-            if status == "погашений":
-                return {
-                    "valid": False,
-                    "outcome": "already_redeemed",
-                    "message": f"Увага! Квиток {ticket['barcode']} уже погашено раніше ({ticket['checked_in_at'] or 'час не вказано'}).",
-                    "ticket": ticket,
-                }
-
+        if not row:
             return {
                 "valid": False,
-                "outcome": "not_paid",
-                "message": f"Вхід заборонено: квиток {ticket['barcode']} має статус «{status}» (не оплачений).",
+                "outcome": "not_found",
+                "message": f"Квиток з номером «{raw_code.strip()}» не знайдено в базі даних.",
+                "ticket": None,
+            }
+
+        ticket = dict(row)
+        status = ticket["status"]
+
+        if status == "проданий":
+            if redeem:
+                now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                conn.execute(
+                    "UPDATE tickets SET status = 'погашений' WHERE tickets_id = ?",
+                    (ticket["tickets_id"],),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO checkin_log (tickets_id, checked_in_at)
+                    VALUES (?, ?)
+                    ON CONFLICT(tickets_id) DO UPDATE SET checked_in_at = excluded.checked_in_at
+                    """,
+                    (ticket["tickets_id"], now_str),
+                )
+                ticket["status"] = "погашений"
+                ticket["checked_in_at"] = now_str
+                return {
+                    "valid": True,
+                    "outcome": "redeemed",
+                    "message": f"Прохід дозволено! Квиток №{ticket['tickets_id']} погашено о {now_str}.",
+                    "ticket": ticket,
+                }
+            return {
+                "valid": True,
+                "outcome": "valid_not_redeemed",
+                "message": f"Квиток №{ticket['tickets_id']} дійсний (статус: проданий).",
                 "ticket": ticket,
             }
-    finally:
-        conn.close()
+
+        if status == "погашений":
+            return {
+                "valid": False,
+                "outcome": "already_redeemed",
+                "message": f"Увага! Квиток №{ticket['tickets_id']} уже погашено раніше ({ticket['checked_in_at'] or 'час не вказано'}).",
+                "ticket": ticket,
+            }
+
+        return {
+            "valid": False,
+            "outcome": "not_paid",
+            "message": f"Вхід заборонено: квиток №{ticket['tickets_id']} має статус «{status}» (не оплачений).",
+            "ticket": ticket,
+        }
 
 
 def get_sample_barcodes() -> list[dict]:
     with open_db() as conn:
         rows = conn.execute(
             """
-            SELECT t.barcode, t.status, t.checked_in_at, e.event_name, s.sector_name
+            SELECT
+                t.tickets_id,
+                t.status,
+                cl.checked_in_at,
+                e.event_name,
+                s.sector_name
             FROM tickets t
             JOIN event e ON e.event_id = t.event_id
             JOIN sector s ON s.sector_id = t.sector_id
+            LEFT JOIN checkin_log cl ON cl.tickets_id = t.tickets_id
             ORDER BY
                 CASE t.status
                     WHEN 'проданий' THEN 0
@@ -818,7 +788,6 @@ def get_sample_barcodes() -> list[dict]:
                     ELSE 3
                 END,
                 t.tickets_id
-            LIMIT 12
             """
         ).fetchall()
         return [dict(r) for r in rows]
