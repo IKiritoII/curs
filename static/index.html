@@ -236,13 +236,13 @@
         <div class="panel-box">
           <h2>Модуль контролера на вході</h2>
           <p class="help-text">
-            Введіть номер квитка (наприклад, <code>1</code> або <code>№1</code>).
+            Відскануйте або введіть штрихкод квитка (наприклад, <code>TKT-000005</code>; можна також номер <code>5</code>).
             Дійсний квиток зі статусом «проданий» буде погашено з фіксацією часу проходу.
           </p>
 
           <form id="checkin-form" class="checkin-form">
             <div class="field field-wide">
-              <label for="barcode-input">Номер квитка / штрихкод</label>
+              <label for="barcode-input">Штрихкод квитка</label>
               <input
                 type="text"
                 id="barcode-input"
@@ -252,7 +252,7 @@
                 autocapitalize="characters"
                 spellcheck="false"
                 enterkeyhint="done"
-                placeholder="Наприклад: 1 або №1"
+                placeholder="Наприклад: TKT-000005"
               >
             </div>
             <div class="checkin-buttons">
@@ -266,9 +266,10 @@
           <h3>Квитки у базі (для швидкого тестування)</h3>
           <div tabindex="0" role="region" aria-labelledby="sample-barcodes-caption" class="table-wrapper">
             <table>
-              <caption id="sample-barcodes-caption" class="visually-hidden">Номери квитків для перевірки</caption>
+              <caption id="sample-barcodes-caption" class="visually-hidden">Штрихкоди квитків для перевірки</caption>
               <thead>
                 <tr>
+                  <th>Штрихкод</th>
                   <th>Номер квитка</th>
                   <th>Подія</th>
                   <th>Сектор</th>

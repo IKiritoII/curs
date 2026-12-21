@@ -51,7 +51,7 @@ def init_db() -> None:
                 sector_coefficient REAL NOT NULL,
                 sector_name TEXT NOT NULL,
                 capacity INTEGER,
-                fixed_seats TEXT,
+                fixed_seats TEXT NOT NULL DEFAULT 'так' CHECK (fixed_seats IN ('так', 'ні')),
                 FOREIGN KEY (venue_id) REFERENCES venue (venue_id)
             );
 
@@ -68,7 +68,7 @@ def init_db() -> None:
                 event_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 venue_id INTEGER NOT NULL,
                 event_name TEXT NOT NULL,
-                event_type TEXT NOT NULL,
+                event_type TEXT NOT NULL CHECK (event_type IN ('концерт', 'фестиваль')),
                 genre TEXT NOT NULL,
                 start_datetime TEXT NOT NULL,
                 duration_min INTEGER NOT NULL,
@@ -104,22 +104,17 @@ def init_db() -> None:
                 order_id INTEGER,
                 status TEXT NOT NULL DEFAULT 'доступний'
                     CHECK (status IN ('доступний', 'заброньований', 'проданий', 'погашений')),
+                barcode TEXT NOT NULL UNIQUE,
+                scanned_at TEXT,
                 FOREIGN KEY (event_id) REFERENCES event (event_id),
                 FOREIGN KEY (sector_id) REFERENCES sector (sector_id),
                 FOREIGN KEY (seat_id) REFERENCES seat (seat_id),
                 FOREIGN KEY (order_id) REFERENCES orders (order_id)
             );
 
-            -- Допоміжна таблиця для фіксації часу проходу на контролі (без зміни структури 8 основних таблиць)
-            CREATE TABLE checkin_log (
-                tickets_id INTEGER PRIMARY KEY,
-                checked_in_at TEXT NOT NULL,
-                FOREIGN KEY (tickets_id) REFERENCES tickets (tickets_id)
-            );
             """
         )
 
-        # Точні дані з kursova3.sql
         conn.executemany(
             "INSERT INTO venue (venue_id, venue_name, address, total_capacity) VALUES (?, ?, ?, ?)",
             [
@@ -156,7 +151,7 @@ def init_db() -> None:
                 (6, 4, 1.2, "балкон", 533, "так"),
                 (7, 2, 1.6, "VIP-ложа", None, "ні"),
                 (8, 3, 1.6, "VIP-ложа", 15, "так"),
-                (9, 4, 1.4, "партер", 610, "так"),
+                (9, 4, 1.4, "партер", 467, "так"),
                 (10, 6, 1.2, "фан-зона", None, "ні"),
                 (11, 6, 1.2, "балкон", 400, "так"),
                 (12, 5, 1.6, "VIP-ложа", 24, "так"),
@@ -217,12 +212,12 @@ def init_db() -> None:
                 (7, 3, "Standard", 1600.00, "2026-12-01 00:00:00", "2027-01-10 23:59:59"),
                 (8, 3, "Last Call", 2000.00, "2027-01-11 00:00:00", "2027-01-17 15:00:00"),
                 (9, 4, "Standard", 900.00, "2026-11-15 10:00:00", "2027-02-14 18:00:00"),
-                (10, 5, "Standard", 450.00, "2026-12-01 10:00:00", "2027-03-08 17:00:00"),
+                (10, 5, "Standard", 450.00, "2026-11-15 10:00:00", "2027-03-08 17:00:00"),
                 (11, 6, "Early Bird", 700.00, "2026-12-01 10:00:00", "2027-01-31 23:59:59"),
                 (12, 6, "Standard", 950.00, "2027-02-01 00:00:00", "2027-04-10 18:30:00"),
-                (13, 7, "Early Bird", 600.00, "2027-01-15 10:00:00", "2027-03-15 23:59:59"),
+                (13, 7, "Early Bird", 600.00, "2026-11-15 10:00:00", "2027-03-15 23:59:59"),
                 (14, 7, "Standard", 850.00, "2027-03-16 00:00:00", "2027-05-22 14:00:00"),
-                (15, 8, "Early Bird", 900.00, "2027-02-01 10:00:00", "2027-04-01 23:59:59"),
+                (15, 8, "Early Bird", 900.00, "2026-11-15 10:00:00", "2027-04-01 23:59:59"),
                 (16, 8, "Last Call", 1500.00, "2027-05-25 00:00:00", "2027-06-05 13:00:00"),
             ],
         )
@@ -231,42 +226,38 @@ def init_db() -> None:
             "INSERT INTO orders (order_id, customer_id, created_at, payment_status) VALUES (?, ?, ?, ?)",
             [
                 (1, 1, "2026-11-10 12:15:00", "оплачено"),
-                (2, 3, "2026-11-12 18:40:00", "очікує"),
-                (3, 4, "2026-11-15 09:05:00", "анульовано"),
-                (4, 1, "2026-11-16 10:00:00", "оплачено"),
-                (5, 2, "2026-11-17 11:00:00", "оплачено"),
-                (6, 2, "2026-11-18 12:00:00", "оплачено"),
-                (7, 3, "2026-11-19 13:00:00", "очікує"),
-                (8, 4, "2026-11-20 14:00:00", "оплачено"),
-                (10, 1, "2026-11-21 15:00:00", "оплачено"),
-                (12, 2, "2026-11-22 16:00:00", "оплачено"),
+                (2, 3, "2026-11-16 18:40:00", "очікує"),
+                (3, 4, "2026-11-17 09:05:00", "анульовано"),
+                (4, 1, "2026-11-18 10:00:00", "оплачено"),
+                (5, 2, "2026-11-19 11:00:00", "оплачено"),
+                (6, 2, "2026-11-20 12:00:00", "оплачено"),
+                (7, 3, "2026-11-21 13:00:00", "очікує"),
+                (8, 4, "2026-11-22 14:00:00", "оплачено"),
+                (9, 1, "2026-11-23 15:00:00", "оплачено"),
+                (10, 2, "2026-11-24 16:00:00", "оплачено"),
             ],
         )
 
         conn.executemany(
-            "INSERT INTO tickets (tickets_id, event_id, sector_id, seat_id, order_id, status) VALUES (?, ?, ?, ?, ?, ?)",
+            """
+            INSERT INTO tickets
+            (tickets_id, event_id, sector_id, seat_id, order_id, status, barcode, scanned_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
             [
-                (1, 1, 1, 3, 1, "проданий"),
-                (2, 2, 8, 1, None, "доступний"),
-                (3, 2, 2, 4, 3, "заброньований"),
-                (4, 3, 3, 5, 4, "погашений"),
-                (5, 4, 5, 2, 5, "проданий"),
-                (6, 4, 1, 3, None, "доступний"),
-                (7, 5, 6, 7, 6, "проданий"),
-                (8, 6, 12, 9, None, "доступний"),
-                (9, 7, 10, 11, 7, "заброньований"),
-                (10, 7, 11, 13, 8, "погашений"),
-                (11, 8, 3, 5, 10, "проданий"),
-                (12, 8, 7, 1, None, "доступний"),
-                (13, 5, 9, 8, 12, "проданий"),
-            ],
-        )
-
-        conn.executemany(
-            "INSERT INTO checkin_log (tickets_id, checked_in_at) VALUES (?, ?)",
-            [
-                (4, "2026-12-15 18:10:00"),
-                (10, "2026-12-16 15:25:00"),
+                (1, 1, 1, 3, 1, "погашений", "TKT-000001", "2026-12-12 18:34:00"),
+                (2, 2, 8, 12, None, "доступний", "TKT-000002", None),
+                (3, 2, 2, 4, 2, "заброньований", "TKT-000003", None),
+                (4, 3, 3, 5, 4, "проданий", "TKT-000004", None),
+                (5, 4, 5, 2, 5, "проданий", "TKT-000005", None),
+                (6, 4, 1, 3, None, "доступний", "TKT-000006", None),
+                (7, 5, 6, 7, 6, "проданий", "TKT-000007", None),
+                (8, 6, 12, 9, None, "доступний", "TKT-000008", None),
+                (9, 7, 10, 11, 7, "заброньований", "TKT-000009", None),
+                (10, 7, 11, 13, 8, "проданий", "TKT-000010", None),
+                (11, 8, 3, 5, 9, "проданий", "TKT-000011", None),
+                (12, 8, 7, 1, None, "доступний", "TKT-000012", None),
+                (13, 5, 9, 8, 10, "проданий", "TKT-000013", None),
             ],
         )
 
@@ -286,7 +277,10 @@ WITH event_wave AS (
                     WHEN pw.sale_start > datetime('now', 'localtime') THEN 1
                     ELSE 2
                 END,
-                pw.sale_start ASC
+                CASE
+                    WHEN datetime('now', 'localtime') > pw.sale_end THEN -julianday(pw.sale_end)
+                    ELSE julianday(pw.sale_start)
+                END
         ) AS rn
     FROM price_wave pw
 )
@@ -372,7 +366,17 @@ def get_poster(date_from: str = "", date_to: str = "", city: str = "", genre: st
                 SUM(
                     CASE
                         WHEN t.status IN ('проданий', 'погашений')
-                        THEN COALESCE(ew.base_price, 0) * s.sector_coefficient
+                        THEN COALESCE(
+                    (
+                        SELECT pw.base_price
+                        FROM price_wave pw
+                        JOIN orders po ON po.order_id = t.order_id
+                        WHERE pw.event_id = t.event_id
+                          AND po.created_at BETWEEN pw.sale_start AND pw.sale_end
+                    ),
+                    ew.base_price,
+                    0
+                ) * s.sector_coefficient
                         ELSE 0
                     END
                 ),
@@ -430,7 +434,17 @@ def get_venue_map(event_id: int) -> dict:
                         SUM(
                             CASE
                                 WHEN t.status IN ('проданий', 'погашений')
-                                THEN COALESCE(ew.base_price, 0) * s.sector_coefficient
+                                THEN COALESCE(
+                    (
+                        SELECT pw.base_price
+                        FROM price_wave pw
+                        JOIN orders po ON po.order_id = t.order_id
+                        WHERE pw.event_id = t.event_id
+                          AND po.created_at BETWEEN pw.sale_start AND pw.sale_end
+                    ),
+                    ew.base_price,
+                    0
+                ) * s.sector_coefficient
                                 ELSE 0
                             END
                         ),
@@ -537,7 +551,17 @@ def get_orders() -> list[dict]:
                 GROUP_CONCAT('№' || t.tickets_id, ', ') AS ticket_numbers,
                 GROUP_CONCAT(DISTINCT e.event_name) AS event_name,
                 ROUND(
-                    COALESCE(SUM(COALESCE(ew.base_price, 0) * s.sector_coefficient), 0),
+                    COALESCE(SUM(COALESCE(
+                    (
+                        SELECT pw.base_price
+                        FROM price_wave pw
+                        JOIN orders po ON po.order_id = t.order_id
+                        WHERE pw.event_id = t.event_id
+                          AND po.created_at BETWEEN pw.sale_start AND pw.sale_end
+                    ),
+                    ew.base_price,
+                    0
+                ) * s.sector_coefficient), 0),
                     2
                 ) AS total_amount
             FROM orders o
@@ -656,23 +680,21 @@ def update_order_status(order_id: int, new_payment_status: str) -> dict:
         return {"order_id": order_id, "payment_status": new_payment_status}
 
 
-def _parse_ticket_id(raw_code: str) -> int | None:
+def _normalize_barcode(raw_code: str) -> str | None:
     cleaned = raw_code.strip().upper()
     if not cleaned:
         return None
-    if cleaned.isdigit():
-        return int(cleaned)
-    match = re.fullmatch(r"(?:TKT-|#|№)0*(\d+)", cleaned)
+    match = re.fullmatch(r"(?:TKT-?|#|№)?0*(\d+)", cleaned)
     if match:
-        return int(match.group(1))
-    return None
+        return f"TKT-{int(match.group(1)):06d}"
+    return cleaned
 
 
 def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
     if not raw_code.strip():
-        raise ValueError("Введіть номер квитка (наприклад, 1 або №1).")
+        raise ValueError("Введіть штрихкод квитка (наприклад, TKT-000005).")
 
-    ticket_id = _parse_ticket_id(raw_code)
+    barcode = _normalize_barcode(raw_code)
 
     with open_db() as conn:
         row = (
@@ -682,7 +704,8 @@ def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
                 SELECT
                     t.tickets_id,
                     t.status,
-                    cl.checked_in_at,
+                    t.barcode,
+                    t.scanned_at AS checked_in_at,
                     e.event_name,
                     e.start_datetime,
                     v.venue_name,
@@ -699,13 +722,12 @@ def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
                 LEFT JOIN seat st ON st.seat_id = t.seat_id
                 LEFT JOIN orders o ON o.order_id = t.order_id
                 LEFT JOIN customer c ON c.customer_id = o.customer_id
-                LEFT JOIN checkin_log cl ON cl.tickets_id = t.tickets_id
                 LEFT JOIN event_wave ew ON ew.event_id = t.event_id AND ew.rn = 1
-                WHERE t.tickets_id = ?
+                WHERE t.barcode = ?
                 """,
-                (ticket_id,),
+                (barcode,),
             ).fetchone()
-            if ticket_id is not None
+            if barcode is not None
             else None
         )
 
@@ -713,7 +735,7 @@ def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
             return {
                 "valid": False,
                 "outcome": "not_found",
-                "message": f"Квиток з номером «{raw_code.strip()}» не знайдено в базі даних.",
+                "message": f"Квиток зі штрихкодом «{raw_code.strip()}» не знайдено в базі даних.",
                 "ticket": None,
             }
 
@@ -724,16 +746,12 @@ def check_and_redeem_ticket(raw_code: str, redeem: bool = True) -> dict:
             if redeem:
                 now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 conn.execute(
-                    "UPDATE tickets SET status = 'погашений' WHERE tickets_id = ?",
-                    (ticket["tickets_id"],),
-                )
-                conn.execute(
                     """
-                    INSERT INTO checkin_log (tickets_id, checked_in_at)
-                    VALUES (?, ?)
-                    ON CONFLICT(tickets_id) DO UPDATE SET checked_in_at = excluded.checked_in_at
+                    UPDATE tickets
+                    SET status = 'погашений', scanned_at = ?
+                    WHERE tickets_id = ? AND status = 'проданий' AND scanned_at IS NULL
                     """,
-                    (ticket["tickets_id"], now_str),
+                    (now_str, ticket["tickets_id"]),
                 )
                 ticket["status"] = "погашений"
                 ticket["checked_in_at"] = now_str
@@ -772,14 +790,14 @@ def get_sample_barcodes() -> list[dict]:
             """
             SELECT
                 t.tickets_id,
+                t.barcode,
                 t.status,
-                cl.checked_in_at,
+                t.scanned_at AS checked_in_at,
                 e.event_name,
                 s.sector_name
             FROM tickets t
             JOIN event e ON e.event_id = t.event_id
             JOIN sector s ON s.sector_id = t.sector_id
-            LEFT JOIN checkin_log cl ON cl.tickets_id = t.tickets_id
             ORDER BY
                 CASE t.status
                     WHEN 'проданий' THEN 0

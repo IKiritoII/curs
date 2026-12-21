@@ -431,6 +431,7 @@ async function loadSampleBarcodes() {
 
   for (const item of items) {
     const tr = el("tr");
+    tr.appendChild(el("td", "", item.barcode));
     tr.appendChild(el("td", "", `№${item.tickets_id}`));
     tr.appendChild(el("td", "", item.event_name));
     tr.appendChild(el("td", "", item.sector_name));
@@ -446,7 +447,7 @@ async function loadSampleBarcodes() {
     btn.type = "button";
     btn.addEventListener("click", () => {
       const input = document.getElementById("barcode-input");
-      input.value = String(item.tickets_id);
+      input.value = item.barcode;
       input.focus();
     });
     tdBtn.appendChild(btn);
@@ -489,7 +490,7 @@ async function runCheckin(redeem) {
       const t = res.ticket;
       const dl = el("dl");
       const rows = [
-        ["Номер квитка", `№${t.tickets_id}`],
+        ["Штрихкод / номер", `${t.barcode} / №${t.tickets_id}`],
         ["Подія", `${t.event_name} (${formatDateTime(t.start_datetime)})`],
         ["Локація / Сектор", `${t.venue_name} / ${t.sector_name}`],
         ["Місце", t.row_no && t.seat_no ? `Ряд ${t.row_no}, Місце ${t.seat_no}` : "Без фіксованого місця"],
@@ -619,6 +620,20 @@ async function init() {
   wireEvents();
   await loadFilters();
   await refreshAllViews();
+  const [tabName, code] = decodeURIComponent(location.hash.slice(1)).split("=");
+  if (panels[`tab-${tabName}`]) activateTab(`tab-${tabName}`);
+  if (tabName === "map" && code) {
+    document.getElementById("map-event-select").value = code;
+    await loadVenueMap(code);
+  }
+  if (tabName === "order" && code) {
+    document.getElementById("order-event-select").value = code;
+    await loadOrderTickets(code);
+  }
+  if (tabName === "control" && code) {
+    document.getElementById("barcode-input").value = code;
+    await runCheckin(false);
+  }
 }
 
 init().catch((err) => {
